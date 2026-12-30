@@ -2308,7 +2308,7 @@ strhandle(void)
 				osc_color_response(j, 0, 1);
 			} else if (xsetcolorname(j, p)) {
 				if (par == 104 && narg <= 1) {
-					xloadcols();
+					xloadcols(NULL);
 					return; /* color reset without parameter */
 				}
 				fprintf(stderr, "erresc: invalid color j=%d, p=%s\n",
@@ -2735,7 +2735,7 @@ eschandle(uchar ascii)
 	case 'c': /* RIS -- Reset to initial state */
 		treset();
 		resettitle();
-		xloadcols();
+		xloadcols(NULL);
 		xsetmode(0, MODE_HIDE);
 		break;
 	case '=': /* DECPAM -- Application keypad */

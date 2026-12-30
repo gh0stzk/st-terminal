@@ -1,0 +1,17 @@
+# build artifacts
+*.o
+*.a
+*.gcda
+*.gcno
+config.h
+st
+st-*.o
+obj.data
+
+# graphics cache
+st-images-*
+
+# packages
+*.tar.gz
+*.tar.xz
+*.zip

@@ -25,6 +25,48 @@ Patches removed: Alpha, External pipe.
 - [swap mouse](https://st.suckless.org/patches/swapmouse/) - This patch changes the mouse shape to the global default when the running program subscribes for mouse events, for instance, in programs like ranger, yazi and fzf.
 - [Unfocused-cursor](https://st.suckless.org/patches/unfocused_cursor/) - Removes the outlined rectangle, making the cursor invisible when the window is unfocused.
 - [AnyGeometry](https://st.suckless.org/patches/anygeometry/) - This patch allows you to set st's width and height as pixels instead of cells
+- [Remote/container awareness](#remotecontainer-awareness) - The theme switches to a second palette when the shell is detected inside a container or on a remote host (ssh, telnet, mosh, ...)
+
+### Remote/container awareness
+
+Modeled on [ptyxis](https://gitlab.gnome.org/chergert/ptyxis)' process-leader detection. st periodically inspects the process tree of its shell child:
+
+- the basename of `/proc/<pid>/exe` of the **foreground process** (`tcgetpgrp`) is matched against a table of remote/container tools (`ssh`, `rlogin`, `scp`, `sftp`, `slogin`, `telnet`, `mosh`, `docker`, `podman`, `toolbox`, `flatpak`);
+- otherwise the **whole tree** below st is scanned: every descendant's exe name is matched against the same table, and `/proc/<pid>/environ` is checked for `SSH_CONNECTION`/`SSH_CLIENT`/`SSH_TTY` (remote) and `container=` (container, as set by podman/docker tooling).
+
+Remote wins over container when both are present (ssh into a host, then a container on it). Detection is event-driven: every main-loop wake (shell output, X events) re-detects the process tree, debounced at `remote_poll` (0.05s); a safety-net wake every `remote_poll_max` (0.2s) covers the idle case, so the palette flips within ~50ms of any terminal activity and never later than ~200ms. When the detected kind changes, st swaps between the `colorname[]` (local) and `remotecolorname[]` (remote) palettes and redraws. Detection is Linux-only (`/proc`); on other systems the local palette is always used.
+
+The remote theme is a **high-contrast negative** of the local one by default (`remote_invert = 1` in `config.def.h`): every resolved color is inverted, so any local colorscheme automatically gets a contrasting remote theme (black bg → light gray, ...). Set `remote_invert = 0` to use the fixed remote palette instead.
+
+#### Remote/container theme configuration
+
+All knobs live in `config.def.h` (copy to `config.h` and edit, or leave the defaults):
+
+| knob | default | meaning |
+|---|---|---|
+| `remotecolors` | `1` | `0` = never switch palettes (feature off) |
+| `remote_invert` | `1` | `1` = the remote theme is the auto-generated high-contrast negative of your local palette (recommended); `0` = use the fixed remote palette |
+| `remote_poll` | `0.05` | detection debounce when the loop wakes, seconds |
+| `remote_poll_max` | `0.2` | safety-net poll for the idle case, seconds |
+| `remotecolorname[]` | (256 entries) | the fixed remote palette used when `remote_invert = 0` |
+
+The fixed remote palette is also settable through Xresources, mirroring the local ones:
+
+```
+! ~/.Xresources
+st.remote-background:  #242a45
+st.remote-foreground:  #d0d6f8
+st.remote-color0:      #12141f
+st.remote-color1:      #c94f4f
+...
+st.remote-color255:    #d6d6e4
+```
+
+(`st.remote-colorN` or `*.remote-colorN`, plus `st.remote-foreground`, `st.remote-background`, `st.remote-cursorColor`, `st.remote-reverse-cursor`.)
+
+With `remote_invert = 1` (the default) you don't need to configure the remote palette at all — st inverts every color of your *current* local palette to build the remote one, so any colorscheme you load (Xresources, `st.remote-colorN`, xrdb reload, ...) automatically gets a matching contrasting remote theme. `SIGUSR1` reloads keep whichever palette is currently active.
+
+A full `/proc` scan costs ~0.2 ms per 35 processes (~1.6 ms on a 300-process desktop), so the safety-net poll at 10 Hz is well under 1% CPU. Lower `remote_poll_max` for faster idle detection, raise it to save battery.
 
 ### Patches and changes that are included in the graphics implementation
 
