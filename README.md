@@ -70,6 +70,12 @@ With `remote_invert = 0` (the default) the custom remote palette (`remotecolorna
 
 A full `/proc` scan costs ~0.2 ms per 35 processes (~1.6 ms on a 300-process desktop), so the safety-net poll at 10 Hz is well under 1% CPU. Lower `remote_poll_max` for faster idle detection, raise it to save battery.
 
+#### Recommended palette pairings
+
+- **Cool blue local + warm brown remote (hardest to mix up hosts):** use Nord or Tokyo Night locally and Gruvbox Dark remotely (background around `#282828` / `#1d2021`); this gives the largest visual jump when switching to SSH.
+- **Deep purple-gray remote + minimalist cool local:** use Nord locally and Dracula or Catppuccin Mocha remotely (the high-contrast pink/cyan/green on `#282a36` stands out, making output easy to distinguish at a glance).
+- **Low-fatigue long sessions:** use Rose Pine or Catppuccin Mocha locally and Gruvbox Dark remotely (overall brightness is steadier and easier on the eyes than pure high-saturation themes).
+
 ### Patches and changes that are included in the graphics implementation
 
 This fork includes some patches and features that are not graphics-related
