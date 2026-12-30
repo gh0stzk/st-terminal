@@ -77,6 +77,161 @@ st.remote-color255:    #d6d6e4
 - **深紫灰远程 + 极简冷色本地**：本地用 Nord，远程用 Dracula 或 Catppuccin Mocha（高对比粉/青/绿在 `#282a36` 上很跳，适合一眼分辨输出）。
 - **低疲劳长时间值守**：本地用 Rose Pine 或 Catppuccin Mocha，远程用 Gruvbox Dark（整体明度压得更稳，比纯高饱和主题更耐看）。
 
+
+#### 配色数据
+
+以下是各主题的 Xresources 配色块（16 个 ANSI 颜色 + 前景色/背景色/光标色）。用于**本地**主题时直接使用这些键名；用于**远程**主题时把 `st.colorN` 换成 `st.remote-colorN`，把 `st.foreground` / `st.background` / `st.cursorColor` 换成 `st.remote-foreground` / `st.remote-background` / `st.remote-cursorColor`。
+
+##### Nord
+
+```xresources
+! fg #d8dee9  bg #2e3440  cursor #d8dee9
+st.color0:  #3b4252
+st.color1:  #bf616a
+st.color2:  #a3be8c
+st.color3:  #ebcb8b
+st.color4:  #81a1c1
+st.color5:  #b48ead
+st.color6:  #88c0d0
+st.color7:  #e5e9f0
+st.color8:  #4c566a
+st.color9:  #bf616a
+st.color10:  #a3be8c
+st.color11:  #ebcb8b
+st.color12:  #81a1c1
+st.color13:  #b48ead
+st.color14:  #8fbcbb
+st.color15:  #eceff4
+st.foreground:   #d8dee9
+st.background:   #2e3440
+st.cursorColor:  #d8dee9
+```
+
+##### Tokyo Night
+
+```xresources
+! fg #c0caf5  bg #1a1b26  cursor #c0caf5
+st.color0:  #15161e
+st.color1:  #f7768e
+st.color2:  #9ece6a
+st.color3:  #e0af68
+st.color4:  #7aa2f7
+st.color5:  #bb9af7
+st.color6:  #7dcfff
+st.color7:  #a9b1d6
+st.color8:  #414868
+st.color9:  #f7768e
+st.color10:  #9ece6a
+st.color11:  #e0af68
+st.color12:  #7aa2f7
+st.color13:  #bb9af7
+st.color14:  #7dcfff
+st.color15:  #c0caf5
+st.foreground:   #c0caf5
+st.background:   #1a1b26
+st.cursorColor:  #c0caf5
+```
+
+##### Gruvbox Dark
+
+```xresources
+! fg #ebdbb2  bg #282828  cursor #ebdbb2
+st.color0:  #282828
+st.color1:  #cc241d
+st.color2:  #98971a
+st.color3:  #d79921
+st.color4:  #458588
+st.color5:  #b16286
+st.color6:  #689d6a
+st.color7:  #a89984
+st.color8:  #928374
+st.color9:  #fb4934
+st.color10:  #b8bb26
+st.color11:  #fabd2f
+st.color12:  #83a598
+st.color13:  #d3869b
+st.color14:  #8ec07c
+st.color15:  #ebdbb2
+st.foreground:   #ebdbb2
+st.background:   #282828
+st.cursorColor:  #ebdbb2
+```
+
+##### Dracula
+
+```xresources
+! fg #f8f8f2  bg #282a36  cursor #f8f8f2
+st.color0:  #21222c
+st.color1:  #ff5555
+st.color2:  #50fa7b
+st.color3:  #f1fa8c
+st.color4:  #bd93f9
+st.color5:  #ff79c6
+st.color6:  #8be9fd
+st.color7:  #f8f8f2
+st.color8:  #6272a4
+st.color9:  #ff6e6e
+st.color10:  #69ff94
+st.color11:  #ffffa5
+st.color12:  #d6acff
+st.color13:  #ff92df
+st.color14:  #a4ffff
+st.color15:  #ffffff
+st.foreground:   #f8f8f2
+st.background:   #282a36
+st.cursorColor:  #f8f8f2
+```
+
+##### Catppuccin Mocha
+
+```xresources
+! fg #cdd6f4  bg #1e1e2e  cursor #f5e0dc
+st.color0:  #45475a
+st.color1:  #f38ba8
+st.color2:  #a6e3a1
+st.color3:  #f9e2af
+st.color4:  #89b4fa
+st.color5:  #f5c2e7
+st.color6:  #94e2d5
+st.color7:  #bac2de
+st.color8:  #585b70
+st.color9:  #f38ba8
+st.color10:  #a6e3a1
+st.color11:  #f9e2af
+st.color12:  #89b4fa
+st.color13:  #f5c2e7
+st.color14:  #94e2d5
+st.color15:  #a6adc8
+st.foreground:   #cdd6f4
+st.background:   #1e1e2e
+st.cursorColor:  #f5e0dc
+```
+
+##### Rose Pine
+
+```xresources
+! fg #e0def4  bg #191724  cursor #e0def4
+st.color0:  #26233a
+st.color1:  #eb6f92
+st.color2:  #31748f
+st.color3:  #f6c177
+st.color4:  #9ccfd8
+st.color5:  #c4a7e7
+st.color6:  #ebbcba
+st.color7:  #e0def4
+st.color8:  #6e6a86
+st.color9:  #eb6f92
+st.color10:  #31748f
+st.color11:  #f6c177
+st.color12:  #9ccfd8
+st.color13:  #c4a7e7
+st.color14:  #ebbcba
+st.color15:  #e0def4
+st.foreground:   #e0def4
+st.background:   #191724
+st.cursorColor:  #e0def4
+```
+
 ### 图形实现中包含的补丁与改动
 
 本 fork 还包含一些本身不属于图形、但很难从图形实现中剥离的补丁和特性:
