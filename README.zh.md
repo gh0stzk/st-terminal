@@ -67,7 +67,7 @@ st.remote-color255:    #d6d6e4
 
 (`st.remote-colorN` 或 `*.remote-colorN`,以及 `st.remote-foreground`、`st.remote-background`、`st.remote-cursorColor`、`st.remote-reverse-cursor`。)
 
-`remote_invert = 1`(默认)时**完全不需要配置远程调色板** —— st 会反转你*当前*本地调色板的每一个颜色来构建远程主题,因此无论你加载什么配色方案(Xresources、`st.remote-colorN`、xrdb 重载……)都会自动得到配套的对比远程主题。`SIGUSR1` 重载会保持当前激活的调色板不被打回。
+`remote_invert = 1`(默认)时**完全不需要配置远程调色板** —— st 会反转你*当前*本地调色板的每一个颜色来构建远程主题,因此无论你加载什么本地配色方案(Xresources、xrdb 重载……)都会自动得到配套的对比远程主题。固定的 `remotecolorname[]` / `st.remote-colorN` 调色板只有在 `remote_invert = 0` 时才会按原值使用。`SIGUSR1` 重载会保持当前激活的调色板不被打回。
 
 一次完整的 `/proc` 扫描约 0.2ms/35 个进程(300 进程桌面上约 1.6ms),因此 10Hz 的安全网轮询在桌面上远低于 1% CPU。想更快检测就调小 `remote_poll_max`,想省电量就调大。
 

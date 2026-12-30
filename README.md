@@ -66,7 +66,7 @@ st.remote-color255:    #d6d6e4
 
 (`st.remote-colorN` or `*.remote-colorN`, plus `st.remote-foreground`, `st.remote-background`, `st.remote-cursorColor`, `st.remote-reverse-cursor`.)
 
-With `remote_invert = 1` (the default) you don't need to configure the remote palette at all — st inverts every color of your *current* local palette to build the remote one, so any colorscheme you load (Xresources, `st.remote-colorN`, xrdb reload, ...) automatically gets a matching contrasting remote theme. `SIGUSR1` reloads keep whichever palette is currently active.
+With `remote_invert = 1` (the default) you don't need to configure the remote palette at all — st inverts every color of your *current* local palette to build the remote one, so any local colorscheme you load (Xresources, xrdb reload, ...) automatically gets a matching contrasting remote theme. The fixed `remotecolorname[]` / `st.remote-colorN` palette is only used verbatim when `remote_invert = 0`. `SIGUSR1` reloads keep whichever palette is currently active.
 
 A full `/proc` scan costs ~0.2 ms per 35 processes (~1.6 ms on a 300-process desktop), so the safety-net poll at 10 Hz is well under 1% CPU. Lower `remote_poll_max` for faster idle detection, raise it to save battery.
 

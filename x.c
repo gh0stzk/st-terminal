@@ -2680,19 +2680,19 @@ void xrdb_load(void);
  * last reported; remote_switch() swaps the active palette when it changes.
  * Detection is event-driven: every loop wake (shell output, X events,
  * inotify) re-detects, debounced by remote_poll (50ms); remote_next is
- * the safety-net poll (remote_poll_max, 500ms) for when the loop is idle.
+ * the safety-net poll (remote_poll_max, 200ms) for when the loop is idle.
  */
 static int remote_kind = REMOTE_KIND_LOCAL;
 static struct timespec remote_next = { 0, 0 };
 static struct timespec remote_last = { 0, 0 };
 /*
- * remote palette used when remote_invert is set: the local colorname[]
- * resolved to pixels and inverted in place, so the detected theme is the
- * high-contrast negative of the user's palette. remote[] is valid once
- * remote_valid == MAX(LEN(colorname), 256).
+ * Resolved pixels of the detected remote/container palette, overriding
+ * dc.col[] in xloadcols(). With remote_invert enabled these are the
+ * inverted local colorname[] colors; otherwise they are the verbatim
+ * remotecolorname[] (config.h / st.remote-* Xresources) colors.
+ * colorname[] always remains the local palette.
  */
 static RGB remote[512];
-static int remote_valid = 0;
 
 static struct timespec
 tsadd(struct timespec t, double sec)
@@ -2705,49 +2705,44 @@ tsadd(struct timespec t, double sec)
 	return t;
 }
 
-void
-remote_switch(int kind)
+static void
+remote_build(int kind)
 {
 	int i;
 
+	if (kind == REMOTE_KIND_LOCAL)
+		return;
+
+	for (i = 0; i < MAX(LEN(colorname), 256); i++) {
+		const char *name = remote_invert ? colorname[i] :
+		                   (i < (int) LEN(remotecolorname) ? remotecolorname[i] : NULL);
+		Color c;
+
+		if (!xloadcolor(i, name, &c))
+			c.color = dc.col[i].color; /* fallback */
+		if (remote_invert) {
+			remote[i].red   = 0xffff - c.color.red;
+			remote[i].green = 0xffff - c.color.green;
+			remote[i].blue  = 0xffff - c.color.blue;
+		} else {
+			remote[i].red   = c.color.red;
+			remote[i].green = c.color.green;
+			remote[i].blue  = c.color.blue;
+		}
+	}
+}
+
+void
+remote_switch(int kind)
+{
 	if (kind == REMOTE_KIND_LOCAL) {
 		/* restore the local palette from Xresources */
 		xrdb_load();
 	} else {
-		for (i = 0; i < MAX(LEN(colorname), LEN(remotecolorname)); i++)
-			colorname[i] = remotecolorname[i];
-		remote_valid = 0;
+		remote_build(kind);
 	}
 
-	if (remote_invert && kind != REMOTE_KIND_LOCAL) {
-		/*
-		 * Build the remote palette: resolve the *local* colorname[] to
-		 * pixels (same XftColor path xloadcols() uses) and invert them,
-		 * so the detected theme is the high-contrast negative of
-		 * whatever the user's local palette happens to be, instead of
-		 * the fixed remotecolorname[] values.
-		 *
-		 * The inverted values are cached in remote[] and only recomputed
-		 * when remote_valid goes stale: xrdb_load() sets it to 0 whenever
-		 * it touches colorname[] (i.e. every remote_switch() that
-		 * restores the local palette), and remote_switch() sets it to 0
-		 * whenever it swaps in remotecolorname[]. A plain reload() keeps
-		 * the cache, since neither palette changed.
-		 */
-		if (remote_valid == 0) {
-			for (i = 0; i < MAX(LEN(colorname), 256); i++) {
-				Color c;
-				if (!xloadcolor(i, colorname[i], &c))
-					c.color = dc.col[i].color; /* fallback */
-				remote[i].red   = 0xffff - c.color.red;
-				remote[i].green = 0xffff - c.color.green;
-				remote[i].blue  = 0xffff - c.color.blue;
-			}
-			remote_valid = MAX(LEN(colorname), 256);
-		}
-	}
-
-	xloadcols(remote_invert && kind != REMOTE_KIND_LOCAL ? remote : NULL);
+	xloadcols(kind != REMOTE_KIND_LOCAL ? remote : NULL);
 
 	/* pretend the window just got resized */
 	cresize(win.w, win.h);
@@ -2965,7 +2960,6 @@ xrdb_load(void)
 		/* handling colors here without macros to do via loop. */
 		int i = 0;
 		char loadValue[32] = "";
-		int colors_changed = 0;
 		for (i = 0; i < 256; i++)
 		{
 			snprintf(loadValue, sizeof loadValue, "%s%d", "st.color", i);
@@ -2979,13 +2973,9 @@ xrdb_load(void)
 						colorname[i] = NULL;
 			}
 
-			if (ret.addr != NULL && !strncmp("String", type, 64)) {
+			if (ret.addr != NULL && !strncmp("String", type, 64))
 				colorname[i] = ret.addr;
-				colors_changed = 1;
-			}
 		}
-		if (colors_changed)
-			remote_valid = 0;
 
 		/* remote/container palette (st.remote-colorN / *.remote-colorN) */
 		for (i = 0; i < 256; i++)
@@ -3046,18 +3036,6 @@ xrdb_load(void)
             XRESOURCE_LOAD_FLOAT("alpha", alpha);
 	}
 
-	/*
-	 * The remote palette may be active: colorname[] was just refilled from
-	 * the local resources, so re-apply remotecolorname[] when the shell is
-	 * currently detected as remote/container.
-	 */
-	if (remote_kind != REMOTE_KIND_LOCAL) {
-		{
-			int i;
-			for (i = 0; i < MAX(LEN(colorname), LEN(remotecolorname)); i++)
-				colorname[i] = remotecolorname[i];
-		}
-	}
 	XFlush(dpy);
 }
 
@@ -3067,7 +3045,9 @@ reload(int sig)
 	xrdb_load();
 
 	/* colors, fonts */
-	xloadcols(remote_invert && remote_kind != REMOTE_KIND_LOCAL ? remote : NULL);
+	if (remote_kind != REMOTE_KIND_LOCAL)
+		remote_build(remote_kind);
+	xloadcols(remote_kind != REMOTE_KIND_LOCAL ? remote : NULL);
 	xunloadfonts();
 	xloadfonts(font, 0);
 
