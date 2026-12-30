@@ -38,7 +38,7 @@ Modeled on [ptyxis](https://gitlab.gnome.org/chergert/ptyxis)' process-leader de
 
 Remote wins over container when both are present (ssh into a host, then a container on it). Detection is event-driven: every main-loop wake (shell output, X events) re-detects the process tree, debounced at `remote_poll` (0.05s); a safety-net wake every `remote_poll_max` (0.2s) covers the idle case, so the palette flips within ~50ms of any terminal activity and never later than ~200ms. When the detected kind changes, st swaps between the `colorname[]` (local) and `remotecolorname[]` (remote) palettes and redraws. Detection is Linux-only (`/proc`); on other systems the local palette is always used.
 
-The remote theme is a **high-contrast negative** of the local one by default (`remote_invert = 1` in `config.def.h`): every resolved color is inverted, so any local colorscheme automatically gets a contrasting remote theme (black bg → light gray, ...). Set `remote_invert = 0` to use the fixed remote palette instead.
+By default (`remote_invert = 0` in `config.def.h`) the custom remote palette (`remotecolorname[]` / `st.remote-*` Xresources) is the preferred remote theme and is used verbatim. Set `remote_invert = 1` to instead use a **high-contrast negative** of the local palette: every resolved color is inverted, so any local colorscheme automatically gets a contrasting remote theme (black bg → light gray, ...).
 
 #### Remote/container theme configuration
 
@@ -47,10 +47,10 @@ All knobs live in `config.def.h` (copy to `config.h` and edit, or leave the defa
 | knob | default | meaning |
 |---|---|---|
 | `remotecolors` | `1` | `0` = never switch palettes (feature off) |
-| `remote_invert` | `1` | `1` = the remote theme is the auto-generated high-contrast negative of your local palette (recommended); `0` = use the fixed remote palette |
+| `remote_invert` | `0` | `0` = use the custom remote palette (`remotecolorname[]` / `st.remote-*`) verbatim (preferred/default); `1` = the remote theme is the auto-generated high-contrast negative of your local palette |
 | `remote_poll` | `0.05` | detection debounce when the loop wakes, seconds |
 | `remote_poll_max` | `0.2` | safety-net poll for the idle case, seconds |
-| `remotecolorname[]` | (256 entries) | the fixed remote palette used when `remote_invert = 0` |
+| `remotecolorname[]` | (256 entries) | the custom remote palette, preferred by default (`remote_invert = 0`) |
 
 The fixed remote palette is also settable through Xresources, mirroring the local ones:
 
@@ -66,7 +66,7 @@ st.remote-color255:    #d6d6e4
 
 (`st.remote-colorN` or `*.remote-colorN`, plus `st.remote-foreground`, `st.remote-background`, `st.remote-cursorColor`, `st.remote-reverse-cursor`.)
 
-With `remote_invert = 1` (the default) you don't need to configure the remote palette at all — st inverts every color of your *current* local palette to build the remote one, so any local colorscheme you load (Xresources, xrdb reload, ...) automatically gets a matching contrasting remote theme. The fixed `remotecolorname[]` / `st.remote-colorN` palette is only used verbatim when `remote_invert = 0`. `SIGUSR1` reloads keep whichever palette is currently active.
+With `remote_invert = 0` (the default) the custom remote palette (`remotecolorname[]` / `st.remote-colorN`) takes priority and is used verbatim. You only need to configure it in `config.def.h` or Xresources. If you set `remote_invert = 1`, no remote palette configuration is needed — st inverts every color of your *current* local palette to build the remote one instead. `SIGUSR1` reloads keep whichever palette is currently active.
 
 A full `/proc` scan costs ~0.2 ms per 35 processes (~1.6 ms on a 300-process desktop), so the safety-net poll at 10 Hz is well under 1% CPU. Lower `remote_poll_max` for faster idle detection, raise it to save battery.
 

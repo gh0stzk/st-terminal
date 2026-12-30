@@ -185,8 +185,9 @@ for
 Detection is event-driven: every main-loop wake (shell output, X events)
 re-detects the process tree, debounced at remote_poll (0.05s); a
 safety-net wake every remote_poll_max (0.2s) covers the idle case.
-The remote theme is the high-contrast negative of the local one by
-default (remote_invert); set it to 0 to use the fixed remote palette.
+By default (remote_invert = 0) the custom remote palette is preferred and
+used verbatim; set remote_invert to 1 to use the high-contrast negative of
+the local palette instead.
 .PP
 The remote palette is set through Xresources, mirroring the local one:
 .PP

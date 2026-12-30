@@ -39,7 +39,7 @@
 
 两者同时存在时远程优先于容器(ssh 进主机、主机里再开容器)。检测是**唤醒驱动**的:主循环每次唤醒(shell 输出、X 事件)都会重新检测进程树,去抖 `remote_poll`(0.05 秒);空闲时由 `remote_poll_max`(0.2 秒)的安全网唤醒兜底。因此调色板在任何终端活动后约 50ms 内翻转,最晚不超过 200ms。检测到类型变化时,st 在 `colorname[]`(本地)与 `remotecolorname[]`(远程)两套调色板之间切换并重绘。检测仅在 Linux(`/proc`)下工作;其他系统始终使用本地调色板。
 
-默认情况下远程主题是本地主题的**高对比负片**(`config.def.h` 中 `remote_invert = 1`):每个解析后的颜色都被反转,因此任何本地配色方案都会自动得到一个对比的远程主题(黑底 → 浅灰底,…)。设为 `remote_invert = 0` 则改用固定的远程调色板。
+默认情况下(`config.def.h` 中 `remote_invert = 0`)自定义远程调色板(`remotecolorname[]` / `st.remote-*` Xresources)作为首选项按原值使用。设为 `remote_invert = 1` 则改用本地主题的**高对比负片**:每个解析后的颜色都被反转,因此任何本地配色方案都会自动得到一个对比的远程主题(黑底 → 浅灰底,…)。
 
 #### 远程/容器主题配置
 
@@ -48,10 +48,10 @@
 | 参数 | 默认值 | 含义 |
 |---|---|---|
 | `remotecolors` | `1` | `0` = 永不切换调色板(功能关闭) |
-| `remote_invert` | `1` | `1` = 远程主题自动取本地调色板的高对比负片(推荐);`0` = 使用固定远程调色板 |
+| `remote_invert` | `0` | `0` = 使用自定义远程调色板(`remotecolorname[]` / `st.remote-*`)原值(首选/默认);`1` = 远程主题自动取本地调色板的高对比负片 |
 | `remote_poll` | `0.05` | 循环唤醒时的检测去抖间隔,秒 |
 | `remote_poll_max` | `0.2` | 空闲时的安全网轮询间隔,秒 |
-| `remotecolorname[]` | (256 项) | 固定远程调色板(仅 `remote_invert = 0` 时使用) |
+| `remotecolorname[]` | (256 项) | 自定义远程调色板,默认首选项(`remote_invert = 0`) |
 
 固定远程调色板也可以通过 Xresources 设置,与本地的一一对应:
 
@@ -67,7 +67,7 @@ st.remote-color255:    #d6d6e4
 
 (`st.remote-colorN` 或 `*.remote-colorN`,以及 `st.remote-foreground`、`st.remote-background`、`st.remote-cursorColor`、`st.remote-reverse-cursor`。)
 
-`remote_invert = 1`(默认)时**完全不需要配置远程调色板** —— st 会反转你*当前*本地调色板的每一个颜色来构建远程主题,因此无论你加载什么本地配色方案(Xresources、xrdb 重载……)都会自动得到配套的对比远程主题。固定的 `remotecolorname[]` / `st.remote-colorN` 调色板只有在 `remote_invert = 0` 时才会按原值使用。`SIGUSR1` 重载会保持当前激活的调色板不被打回。
+`remote_invert = 0`(默认)时自定义远程调色板(`remotecolorname[]` / `st.remote-colorN`)作为首选项按原值使用,只需在 `config.def.h` 或 Xresources 中配置即可。设为 `remote_invert = 1` 时则**完全不需要配置远程调色板** —— st 会改为反转你*当前*本地调色板的每一个颜色来构建远程主题。`SIGUSR1` 重载会保持当前激活的调色板不被打回。
 
 一次完整的 `/proc` 扫描约 0.2ms/35 个进程(300 进程桌面上约 1.6ms),因此 10Hz 的安全网轮询在桌面上远低于 1% CPU。想更快检测就调小 `remote_poll_max`,想省电量就调大。
 
