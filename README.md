@@ -1,6 +1,8 @@
 # st-terminal
 Beautiful, elegant, super fast and functional terminal emulator
 
+🇨🇳 中文说明: [README.cn.md](README.cn.md)
+
 ![Shot-2025-05-01-102324](https://github.com/user-attachments/assets/d4f322e2-405d-4111-a395-f469cd2ddc9f)
 
 My build is based entirely on [St-Graphics](https://github.com/sergei-grechanik/st-graphics). Specifically, on the [graphics-with-patches](https://github.com/sergei-grechanik/st-graphics/tree/graphics-with-patches) branch.
@@ -25,7 +27,7 @@ Patches removed: Alpha, External pipe.
 - [swap mouse](https://st.suckless.org/patches/swapmouse/) - This patch changes the mouse shape to the global default when the running program subscribes for mouse events, for instance, in programs like ranger, yazi and fzf.
 - [Unfocused-cursor](https://st.suckless.org/patches/unfocused_cursor/) - Removes the outlined rectangle, making the cursor invisible when the window is unfocused.
 - [AnyGeometry](https://st.suckless.org/patches/anygeometry/) - This patch allows you to set st's width and height as pixels instead of cells
-- [Remote/container awareness](#remotecontainer-awareness) - The theme switches to a second palette when the shell is detected inside a container or on a remote host (ssh, telnet, mosh, ...)
+- [Remote/container awareness](#remotecontainer-awareness) - The theme switches to a second palette when the shell is detected inside a container or on a remote host (ssh, telnet, mosh, ...) — [中文](README.cn.md)
 
 ### Remote/container awareness
 
