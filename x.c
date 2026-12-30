@@ -2748,9 +2748,6 @@ remote_switch(int kind)
 	cresize(win.w, win.h);
 
 	redraw();
-
-	/* triggers re-render if we're visible. */
-	ttywrite("\033[O", 3, 1);
 }
 
 void
