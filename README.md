@@ -31,6 +31,8 @@ Patches removed: Alpha, External pipe.
 
 ### Remote/container awareness
 
+![Remote/container awareness demo](docs/awareness.gif)
+
 Modeled on [ptyxis](https://gitlab.gnome.org/chergert/ptyxis)' process-leader detection. st periodically inspects the process tree of its shell child:
 
 - the basename of `/proc/<pid>/exe` of the **foreground process** (`tcgetpgrp`) is matched against a table of remote/container tools (`ssh`, `rlogin`, `scp`, `sftp`, `slogin`, `telnet`, `mosh`, `docker`, `podman`, `toolbox`, `flatpak`);

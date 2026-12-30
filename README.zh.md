@@ -32,6 +32,8 @@
 
 ### 远程/容器感知
 
+![远程/容器感知演示](docs/awareness.gif)
+
 基于 [ptyxis](https://gitlab.gnome.org/chergert/ptyxis) 的进程 leader 检测机制。st 会定期检查其 shell 子进程的进程树:
 
 - **前台进程**(`tcgetpgrp`)的 `/proc/<pid>/exe` basename 与远程/容器工具表(`ssh`、`rlogin`、`scp`、`sftp`、`slogin`、`telnet`、`mosh`、`docker`、`podman`、`toolbox`、`flatpak`)匹配;
