@@ -68,7 +68,9 @@ st.remote-color255:    #d6d6e4
 
 (`st.remote-colorN` or `*.remote-colorN`, plus `st.remote-foreground`, `st.remote-background`, `st.remote-cursorColor`, `st.remote-reverse-cursor`.)
 
-With `remote_invert = 0` (the default) the custom remote palette (`remotecolorname[]` / `st.remote-colorN`) takes priority and is used verbatim. You only need to configure it in `config.def.h` or Xresources. If you set `remote_invert = 1`, no remote palette configuration is needed — st inverts every color of your *current* local palette to build the remote one instead. `SIGUSR1` reloads keep whichever palette is currently active.
+With `remote_invert = 0` (the default) the custom remote palette (`remotecolorname[]` / `st.remote-colorN`) takes priority and is used verbatim. You only need to configure it in `config.def.h` or Xresources. Explicit `st.remote-*` Xresources colors always take priority, even if `remote_invert = 1` is left enabled. If you set `remote_invert = 1` (without explicit `st.remote-*` colors), no remote palette configuration is needed — st inverts every color of your *current* local palette to build the remote one instead. `SIGUSR1` reloads keep whichever palette is currently active.
+
+> Note: `config.h` is a user-owned generated file and is not tracked by git. When updating an existing source tree, run `cp config.def.h config.h && make` (or set `remote_invert = 0` in your old `config.h`) so the new default takes effect.
 
 A full `/proc` scan costs ~0.2 ms per 35 processes (~1.6 ms on a 300-process desktop), so the safety-net poll at 10 Hz is well under 1% CPU. Lower `remote_poll_max` for faster idle detection, raise it to save battery.
 

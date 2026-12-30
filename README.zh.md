@@ -69,7 +69,9 @@ st.remote-color255:    #d6d6e4
 
 (`st.remote-colorN` 或 `*.remote-colorN`,以及 `st.remote-foreground`、`st.remote-background`、`st.remote-cursorColor`、`st.remote-reverse-cursor`。)
 
-`remote_invert = 0`(默认)时自定义远程调色板(`remotecolorname[]` / `st.remote-colorN`)作为首选项按原值使用,只需在 `config.def.h` 或 Xresources 中配置即可。设为 `remote_invert = 1` 时则**完全不需要配置远程调色板** —— st 会改为反转你*当前*本地调色板的每一个颜色来构建远程主题。`SIGUSR1` 重载会保持当前激活的调色板不被打回。
+`remote_invert = 0`(默认)时自定义远程调色板(`remotecolorname[]` / `st.remote-colorN`)作为首选项按原值使用,只需在 `config.def.h` 或 Xresources 中配置即可。显式配置的 `st.remote-*` Xresources 颜色**始终优先**,即使 `remote_invert = 1` 也会覆盖自动反相。设为 `remote_invert = 1`(且未显式配置 `st.remote-*`)时则**完全不需要配置远程调色板** —— st 会改为反转你*当前*本地调色板的每一个颜色来构建远程主题。`SIGUSR1` 重载会保持当前激活的调色板不被打回。
+
+> 注意:`config.h` 是用户自己的生成文件,不随 git 更新。更新已有源码树后请执行 `cp config.def.h config.h && make`(或把旧 `config.h` 中的 `remote_invert` 改为 `0`),新的默认值才会生效。
 
 一次完整的 `/proc` 扫描约 0.2ms/35 个进程(300 进程桌面上约 1.6ms),因此 10Hz 的安全网轮询在桌面上远低于 1% CPU。想更快检测就调小 `remote_poll_max`,想省电量就调大。
 

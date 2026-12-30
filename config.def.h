@@ -244,7 +244,8 @@ static double remote_poll_max = 0.2;
  * 1 = the detected remote/container theme is the high-contrast negative
  * (inversion) of the user's local palette: every resolved color is
  * inverted, so any local colorscheme automatically gets a contrasting
- * remote theme.
+ * remote theme. Explicit st.remote-* Xresources colors still take
+ * priority over inversion.
  */
 static unsigned int remote_invert = 0;
 

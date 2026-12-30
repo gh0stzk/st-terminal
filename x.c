@@ -2693,6 +2693,9 @@ static struct timespec remote_last = { 0, 0 };
  * colorname[] always remains the local palette.
  */
 static RGB remote[512];
+/* set when Xresources explicitly provides any st.remote-* color; custom
+ * remote colors always take priority over remote_invert. */
+static int remote_custom = 0;
 
 static struct timespec
 tsadd(struct timespec t, double sec)
@@ -2708,19 +2711,19 @@ tsadd(struct timespec t, double sec)
 static void
 remote_build(int kind)
 {
-	int i;
+	int i, use_invert = remote_invert && !remote_custom;
 
 	if (kind == REMOTE_KIND_LOCAL)
 		return;
 
 	for (i = 0; i < MAX(LEN(colorname), 256); i++) {
-		const char *name = remote_invert ? colorname[i] :
+		const char *name = use_invert ? colorname[i] :
 		                   (i < (int) LEN(remotecolorname) ? remotecolorname[i] : NULL);
 		Color c;
 
 		if (!xloadcolor(i, name, &c))
 			c.color = dc.col[i].color; /* fallback */
-		if (remote_invert) {
+		if (use_invert) {
 			remote[i].red   = 0xffff - c.color.red;
 			remote[i].green = 0xffff - c.color.green;
 			remote[i].blue  = 0xffff - c.color.blue;
@@ -2923,6 +2926,10 @@ run(void)
 	XRESOURCE_LOAD_META(NAME)		\
 		DST = ret.addr;
 
+#define XRESOURCE_LOAD_REMOTE_STRING(NAME, DST)	\
+	XRESOURCE_LOAD_META(NAME)		\
+		(DST = ret.addr, remote_custom = 1);
+
 #define XRESOURCE_LOAD_CHAR(NAME, DST)		\
 	XRESOURCE_LOAD_META(NAME)		\
 		DST = ret.addr[0];
@@ -2950,6 +2957,7 @@ xrdb_load(void)
 
 	XrmInitialize();
 	xrm = XResourceManagerString(dpy);
+	remote_custom = 0;
 
 	if (xrm != NULL) {
 		xrdb = XrmGetStringDatabase(xrm);
@@ -2988,8 +2996,10 @@ xrdb_load(void)
 						remotecolorname[i] = NULL;
 			}
 
-			if (ret.addr != NULL && !strncmp("String", type, 64))
+			if (ret.addr != NULL && !strncmp("String", type, 64)) {
 				remotecolorname[i] = ret.addr;
+				remote_custom = 1;
+			}
 		}
 
 		XRESOURCE_LOAD_STRING("foreground", colorname[defaultfg]);
@@ -3007,14 +3017,14 @@ xrdb_load(void)
 		  defaultrcs = defaultbg;
 		}
 
-		XRESOURCE_LOAD_STRING("remote-foreground", remotecolorname[defaultfg]);
-		XRESOURCE_LOAD_STRING("remote-background", remotecolorname[defaultbg]);
-		XRESOURCE_LOAD_STRING("remote-cursorColor", remotecolorname[defaultcs])
+		XRESOURCE_LOAD_REMOTE_STRING("remote-foreground", remotecolorname[defaultfg]);
+		XRESOURCE_LOAD_REMOTE_STRING("remote-background", remotecolorname[defaultbg]);
+		XRESOURCE_LOAD_REMOTE_STRING("remote-cursorColor", remotecolorname[defaultcs])
 		else {
 		  // defaultcs is shared with the local palette; a missing
 		  // remote-cursorColor simply keeps the config default.
 		}
-		XRESOURCE_LOAD_STRING("remote-reverse-cursor", remotecolorname[defaultrcs])
+		XRESOURCE_LOAD_REMOTE_STRING("remote-reverse-cursor", remotecolorname[defaultrcs])
 		else {
 		  // ditto.
 		}
