@@ -100,7 +100,7 @@ const int boxdraw_braille = 1;
 static int bellvolume = 0;
 
 /* default TERM value */
-char *termname = "st-256color";
+char *termname = "xterm-256color";
 
 /*
  * spaces per tab
@@ -165,6 +165,89 @@ static const char *colorname[] = {
 	"gray90", /* default foreground colour */
 	"black", /* default background colour */
 };
+
+
+/*
+ * Palette used when the shell is detected to live on a remote host (ssh,
+ * telnet, mosh, ...) or inside a container (docker, podman, toolbox,
+ * flatpak, ...). Same layout as colorname[] above.
+ *
+ * Detection is modeled on ptyxis: st checks the /proc/<pid>/exe basename
+ * of the foreground process (tcgetpgrp) and every descendant against a
+ * table of remote/container tools, and scans /proc/<pid>/environ for
+ * SSH_CONNECTION/SSH_CLIENT/SSH_TTY (remote) and container= (container).
+ * Detection is event-driven with remote_poll/remote_poll_max (see below).
+ *
+ * Per-index overrides come from Xresources, mirroring the local ones:
+ *   st.remote-color0 ... st.remote-color255   (or *.remote-colorN)
+ *   st.remote-foreground, st.remote-background,
+ *   st.remote-cursorColor, st.remote-reverse-cursor
+ *
+ * This palette (and those Xresources) is the default/preferred remote
+ * theme (remote_invert = 0) and is used verbatim. Set remote_invert = 1
+ * to instead generate the remote theme by inverting the local
+ * colorname[] palette.
+ *
+ * Set remotecolors to 0 to never switch palettes.
+ */
+static const char *remotecolorname[] = {
+	/* 8 normal colors */
+	"black",
+	"red3",
+	"green3",
+	"yellow3",
+	"blue2",
+	"magenta3",
+	"cyan3",
+	"gray90",
+
+	/* 8 bright colors */
+	"gray50",
+	"red",
+	"green",
+	"yellow",
+	"#5c5cff",
+	"magenta",
+	"cyan",
+	"white",
+
+	[255] = 0,
+
+	/* more colors can be added after 255 to use with DefaultXX */
+	"#ffc46b", /* cursor */
+	"#4c6a9c", /* reverse cursor */
+	"#e6ddc9", /* default foreground colour (warm parchment) */
+	"#242a45", /* default background colour (deep indigo) */
+};
+
+/*
+ * Remote/container awareness: switch from colorname[] to
+ * remotecolorname[] when the shell's process tree looks remote or
+ * containerized. 0 = always use the local palette.
+ */
+static unsigned int remotecolors = 1;
+
+/*
+ * Remote/container detection timing, in seconds. Detection is
+ * event-driven: every loop wake (shell output, X events, inotify)
+ * re-detects, debounced by remote_poll (0.05 = 50ms). remote_poll_max
+ * (0.2) is the worst-case safety-net poll for when the loop is idle;
+ * a full /proc scan costs ~0.2ms per 35 processes, so 10 scans/s is
+ * well under 1% CPU on a desktop.
+ */
+static double remote_poll = 0.05;
+static double remote_poll_max = 0.2;
+
+/*
+ * Preferred/default mode: 0 = use remotecolorname[] / the st.remote-*
+ * Xresources values verbatim (custom remote palette takes priority).
+ * 1 = the detected remote/container theme is the high-contrast negative
+ * (inversion) of the user's local palette: every resolved color is
+ * inverted, so any local colorscheme automatically gets a contrasting
+ * remote theme. Explicit st.remote-* Xresources colors still take
+ * priority over inversion.
+ */
+static unsigned int remote_invert = 0;
 
 
 /*

@@ -997,7 +997,7 @@ xloadcolor(int i, const char *name, Color *ncolor)
 }
 
 void
-xloadcols(void)
+xloadcols(RGB *remote)
 {
 	int i;
 	static int loaded;
@@ -1018,6 +1018,20 @@ xloadcols(void)
 			else
 				die("could not allocate color %d\n", i);
 		}
+
+	/*
+	 * remote palette: overwrite the resolved pixels of dc.col with the
+	 * inverted values computed by remote_switch(). Works for any palette
+	 * (color names, Xresources values) and yields a high-contrast,
+	 * inverted theme.
+	 */
+	if (remote) {
+		for (i = 0; i < dc.collen; i++) {
+			dc.col[i].color.red   = remote[i].red   & 0xffff;
+			dc.col[i].color.green = remote[i].green & 0xffff;
+			dc.col[i].color.blue  = remote[i].blue  & 0xffff;
+		}
+	}
 
 	dc.col[defaultbg].color.alpha = (unsigned short)(0xffff * alpha);
 	dc.col[defaultbg].pixel &= 0x00FFFFFF;
@@ -1381,7 +1395,7 @@ xinit(int w, int h)
 
 	/* colors */
 	xw.cmap = XCreateColormap(xw.dpy, parent, xw.vis, None);
-	xloadcols();
+	xloadcols(NULL);
 
 	/* adjust fixed window geometry */
 	switch (geometry) {
@@ -2659,6 +2673,85 @@ resize(XEvent *e)
 
 int tinsync(uint);
 int ttyread_pending();
+void xrdb_load(void);
+
+/*
+ * Remote/container theme state. remote_kind caches what remote_detect()
+ * last reported; remote_switch() swaps the active palette when it changes.
+ * Detection is event-driven: every loop wake (shell output, X events,
+ * inotify) re-detects, debounced by remote_poll (50ms); remote_next is
+ * the safety-net poll (remote_poll_max, 200ms) for when the loop is idle.
+ */
+static int remote_kind = REMOTE_KIND_LOCAL;
+static struct timespec remote_next = { 0, 0 };
+static struct timespec remote_last = { 0, 0 };
+/*
+ * Resolved pixels of the detected remote/container palette, overriding
+ * dc.col[] in xloadcols(). With remote_invert enabled these are the
+ * inverted local colorname[] colors; otherwise they are the verbatim
+ * remotecolorname[] (config.h / st.remote-* Xresources) colors.
+ * colorname[] always remains the local palette.
+ */
+static RGB remote[512];
+/* set when Xresources explicitly provides any st.remote-* color; custom
+ * remote colors always take priority over remote_invert. */
+static int remote_custom = 0;
+
+static struct timespec
+tsadd(struct timespec t, double sec)
+{
+	t.tv_nsec += (long) (sec * 1E9);
+	if (t.tv_nsec >= 1E9) {
+		t.tv_sec += t.tv_nsec / (long) 1E9;
+		t.tv_nsec %= (long) 1E9;
+	}
+	return t;
+}
+
+static void
+remote_build(int kind)
+{
+	int i, use_invert = remote_invert && !remote_custom;
+
+	if (kind == REMOTE_KIND_LOCAL)
+		return;
+
+	for (i = 0; i < MAX(LEN(colorname), 256); i++) {
+		const char *name = use_invert ? colorname[i] :
+		                   (i < (int) LEN(remotecolorname) ? remotecolorname[i] : NULL);
+		Color c;
+
+		if (!xloadcolor(i, name, &c))
+			c.color = dc.col[i].color; /* fallback */
+		if (use_invert) {
+			remote[i].red   = 0xffff - c.color.red;
+			remote[i].green = 0xffff - c.color.green;
+			remote[i].blue  = 0xffff - c.color.blue;
+		} else {
+			remote[i].red   = c.color.red;
+			remote[i].green = c.color.green;
+			remote[i].blue  = c.color.blue;
+		}
+	}
+}
+
+void
+remote_switch(int kind)
+{
+	if (kind == REMOTE_KIND_LOCAL) {
+		/* restore the local palette from Xresources */
+		xrdb_load();
+	} else {
+		remote_build(kind);
+	}
+
+	xloadcols(kind != REMOTE_KIND_LOCAL ? remote : NULL);
+
+	/* pretend the window just got resized */
+	cresize(win.w, win.h);
+
+	redraw();
+}
 
 void
 run(void)
@@ -2666,7 +2759,7 @@ run(void)
 	XEvent ev;
 	int w = win.w, h = win.h;
 	fd_set rfd;
-	int xfd = XConnectionNumber(xw.dpy), ttyfd, xev, drawing;
+	int xfd = XConnectionNumber(xw.dpy), ttyfd, ino_fd, xev, drawing;
 	struct timespec seltv, *tv, now, lastblink, trigger;
 	double timeout;
 
@@ -2688,11 +2781,15 @@ run(void)
 
 	ttyfd = ttynew(opt_line, shell, opt_io, opt_cmd);
 	cresize(w, h);
+	remote_init(ttyfd);
+	ino_fd = remote_watchfd();
 
 	for (timeout = -1, drawing = 0, lastblink = (struct timespec){0};;) {
 		FD_ZERO(&rfd);
 		FD_SET(ttyfd, &rfd);
 		FD_SET(xfd, &rfd);
+		if (ino_fd >= 0)
+			FD_SET(ino_fd, &rfd);
 
 		if (XPending(xw.dpy) || ttyread_pending())
 			timeout = 0;  /* existing events might not set xfd */
@@ -2704,16 +2801,48 @@ run(void)
 					      : MIN(timeout,
 						    graphics_next_redraw_delay);
 
+		/* Safety-net wake for the remote/container detection. */
+		if (remotecolors) {
+			double rmax = remote_poll_max * 1E3;
+			timeout = timeout < 0 ? rmax : MIN(timeout, rmax);
+		}
+
 		seltv.tv_sec = timeout / 1E3;
 		seltv.tv_nsec = 1E6 * (timeout - 1E3 * seltv.tv_sec);
 		tv = timeout >= 0 ? &seltv : NULL;
 
-		if (pselect(MAX(xfd, ttyfd)+1, &rfd, NULL, NULL, tv, NULL) < 0) {
+		if (pselect(MAX(MAX(xfd, ttyfd), ino_fd)+1, &rfd, NULL, NULL, tv, NULL) < 0) {
 			if (errno == EINTR)
 				continue;
 			die("select failed: %s\n", strerror(errno));
 		}
 		clock_gettime(CLOCK_MONOTONIC, &now);
+
+		/*
+		 * Remote/container detection (ptyxis-style). Any fd wake
+		 * can mean the process tree changed, so re-detect on every
+		 * wake, debounced by remote_poll (50ms); the safety-net
+		 * poll (remote_poll_max, 500ms) covers the idle case.
+		 */
+		if (ino_fd >= 0 && FD_ISSET(ino_fd, &rfd)) {
+			char ino_buf[1024];
+			while (read(ino_fd, ino_buf, sizeof(ino_buf)) > 0)
+				;
+		}
+
+		if (remotecolors &&
+		    (TIMEDIFF(now, remote_last) >= remote_poll * 1E3 ||
+		     TIMEDIFF(now, remote_next) >= 0)) {
+			int kind = remote_detect();
+
+			remote_last = now;
+			remote_next = tsadd(now, remote_poll_max);
+
+			if (kind != remote_kind) {
+				remote_kind = kind;
+				remote_switch(kind);
+			}
+		}
 
 		int ttyin = FD_ISSET(ttyfd, &rfd) || ttyread_pending();
 		if (ttyin)
@@ -2797,6 +2926,10 @@ run(void)
 	XRESOURCE_LOAD_META(NAME)		\
 		DST = ret.addr;
 
+#define XRESOURCE_LOAD_REMOTE_STRING(NAME, DST)	\
+	XRESOURCE_LOAD_META(NAME)		\
+		(DST = ret.addr, remote_custom = 1);
+
 #define XRESOURCE_LOAD_CHAR(NAME, DST)		\
 	XRESOURCE_LOAD_META(NAME)		\
 		DST = ret.addr[0];
@@ -2824,20 +2957,21 @@ xrdb_load(void)
 
 	XrmInitialize();
 	xrm = XResourceManagerString(dpy);
+	remote_custom = 0;
 
 	if (xrm != NULL) {
 		xrdb = XrmGetStringDatabase(xrm);
 
 		/* handling colors here without macros to do via loop. */
 		int i = 0;
-		char loadValue[12] = "";
+		char loadValue[32] = "";
 		for (i = 0; i < 256; i++)
 		{
-			sprintf(loadValue, "%s%d", "st.color", i);
+			snprintf(loadValue, sizeof loadValue, "%s%d", "st.color", i);
 
 			if(!XrmGetResource(xrdb, loadValue, loadValue, &type, &ret))
 			{
-				sprintf(loadValue, "%s%d", "*.color", i);
+				snprintf(loadValue, sizeof loadValue, "%s%d", "*.color", i);
 				if (!XrmGetResource(xrdb, loadValue, loadValue, &type, &ret))
 					/* reset if not found (unless in range for defaults). */
 					if (i > 15)
@@ -2846,6 +2980,26 @@ xrdb_load(void)
 
 			if (ret.addr != NULL && !strncmp("String", type, 64))
 				colorname[i] = ret.addr;
+		}
+
+		/* remote/container palette (st.remote-colorN / *.remote-colorN) */
+		for (i = 0; i < 256; i++)
+		{
+			snprintf(loadValue, sizeof loadValue, "%s%d", "st.remote-color", i);
+
+			if(!XrmGetResource(xrdb, loadValue, loadValue, &type, &ret))
+			{
+				snprintf(loadValue, sizeof loadValue, "%s%d", "*.remote-color", i);
+				if (!XrmGetResource(xrdb, loadValue, loadValue, &type, &ret))
+					/* reset if not found (unless in range for defaults). */
+					if (i > 15)
+						remotecolorname[i] = NULL;
+			}
+
+			if (ret.addr != NULL && !strncmp("String", type, 64)) {
+				remotecolorname[i] = ret.addr;
+				remote_custom = 1;
+			}
 		}
 
 		XRESOURCE_LOAD_STRING("foreground", colorname[defaultfg]);
@@ -2863,6 +3017,18 @@ xrdb_load(void)
 		  defaultrcs = defaultbg;
 		}
 
+		XRESOURCE_LOAD_REMOTE_STRING("remote-foreground", remotecolorname[defaultfg]);
+		XRESOURCE_LOAD_REMOTE_STRING("remote-background", remotecolorname[defaultbg]);
+		XRESOURCE_LOAD_REMOTE_STRING("remote-cursorColor", remotecolorname[defaultcs])
+		else {
+		  // defaultcs is shared with the local palette; a missing
+		  // remote-cursorColor simply keeps the config default.
+		}
+		XRESOURCE_LOAD_REMOTE_STRING("remote-reverse-cursor", remotecolorname[defaultrcs])
+		else {
+		  // ditto.
+		}
+
 		XRESOURCE_LOAD_STRING("font", font);
 		XRESOURCE_LOAD_STRING("termname", termname);
 
@@ -2876,6 +3042,7 @@ xrdb_load(void)
         if (!opt_alpha)
             XRESOURCE_LOAD_FLOAT("alpha", alpha);
 	}
+
 	XFlush(dpy);
 }
 
@@ -2885,7 +3052,9 @@ reload(int sig)
 	xrdb_load();
 
 	/* colors, fonts */
-	xloadcols();
+	if (remote_kind != REMOTE_KIND_LOCAL)
+		remote_build(remote_kind);
+	xloadcols(remote_kind != REMOTE_KIND_LOCAL ? remote : NULL);
 	xunloadfonts();
 	xloadfonts(font, 0);
 

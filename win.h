@@ -28,7 +28,8 @@ void xclipcopy(void);
 void xdrawcursor(int, int, Glyph, int, int, Glyph, Line, int);
 void xdrawline(Line, int, int, int);
 void xfinishdraw(void);
-void xloadcols(void);
+typedef struct { unsigned short red, green, blue; } RGB;
+void xloadcols(RGB *remote);
 int xsetcolorname(int, const char *);
 int xgetcolor(int, unsigned char *, unsigned char *, unsigned char *);
 void xseticontitle(char *);
@@ -42,3 +43,19 @@ void xximspot(int, int);
 
 void xstartimagedraw(int *dirty, int rows);
 void xfinishimagedraw();
+
+/*
+ * Remote/container awareness (remote.c). The kind reported by
+ * remote_detect() is cached in x.c and, when it changes, remote_switch()
+ * swaps the active palette between colorname[] and remotecolorname[].
+ */
+enum remote_kind {
+	REMOTE_KIND_LOCAL     = 0,
+	REMOTE_KIND_REMOTE    = 1,
+	REMOTE_KIND_CONTAINER = 2,
+	REMOTE_KIND_UNKNOWN   = 3,
+};
+
+void remote_init(int ttyfd);
+int remote_detect(void);
+int remote_watchfd(void);

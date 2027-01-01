@@ -163,6 +163,47 @@ Paste from the clipboard selection.
 .B st
 can be customized by creating a custom config.h and (re)compiling the source
 code. This keeps it fast, secure and simple.
+.SH REMOTE PALETTE
+.B st
+polls the process tree of its shell child (ptyxis-style) and, when the shell
+is detected inside a container or on a remote host (ssh, telnet, mosh, ...),
+switches from the
+.I colorname
+palette to the
+.I remotecolorname
+palette and redraws.
+Detection matches the foreground process and every descendant against a table
+of remote/container tools and scans
+.Pa /proc/ pid /environ
+for
+.Dv SSH_CONNECTION ,
+.Dv SSH_CLIENT ,
+.Dv SSH_TTY
+(remote) and
+.Dv container
+(container); remote wins over container.
+Detection is event-driven: every main-loop wake (shell output, X events)
+re-detects the process tree, debounced at remote_poll (0.05s); a
+safety-net wake every remote_poll_max (0.2s) covers the idle case.
+By default (remote_invert = 0) the custom remote palette is preferred and
+used verbatim; set remote_invert to 1 to use the high-contrast negative of
+the local palette instead.
+.PP
+The remote palette is set through Xresources, mirroring the local one:
+.PP
+.st.remote-color0 ... .st.remote-color255 (or *.remote-colorN)
+.br
+.st.remote-foreground
+.br
+.st.remote-background
+.br
+.st.remote-cursorColor
+.br
+.st.remote-reverse-cursor
+.PP
+Defaults live in config.def.h (remotecolorname[], remote_invert, remotecolors).
+Set remotecolors to 0 to never switch palettes. SIGUSR1 reloads keep the
+currently active palette. Detection is Linux-only.
 .SH AUTHORS
 See the LICENSE file for the authors.
 .SH LICENSE
